@@ -52,7 +52,8 @@ const server = http.createServer((req, res) => {
   if (req.url === '/health' || req.url === '/') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ ok: true, service: 'book-of-life-realtime-relay',
-      volcConfigured: !!(process.env.VOLC_API_KEY || process.env.VOLC_APP_ID) }));
+      volcConfigured: !!(process.env.VOLC_API_KEY || process.env.VOLC_APP_ID),
+      voice: process.env.VOLC_SPEAKER || 'multi_female_qinqienv_v3_uranus_bigtts' }));
     return;
   }
   res.writeHead(404); res.end();
@@ -113,6 +114,7 @@ wss.on('connection', (client) => {
     trialId = String(msg.trialId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
     topic = String(msg.topic || '').slice(0, 120);
     const identity = String(msg.identity || '').slice(0, 1500);
+    const narratorName = String(msg.narratorName || '').replace(/[<>&"']/g, '').slice(0, 20);
     let bal;
     try { bal = await dataCall({ action: 'rtBalance', who, trialId }); }
     catch (e) { return send({ type: 'error', error: '额度服务连不上，请稍后再试' }); }
@@ -141,7 +143,7 @@ wss.on('connection', (client) => {
         audio: {
           input: { format: { type: 'pcm', rate: 16000 } },
           output: { format: { type: 'pcm_s16le', rate: 24000 },
-            voice: process.env.VOLC_SPEAKER || 'zh_female_xiaohe_jupiter_bigtts',
+            voice: process.env.VOLC_SPEAKER || 'multi_female_qinqienv_v3_uranus_bigtts',
             speed: -10, loudness: 0 }
         },
         extension: {
@@ -161,9 +163,10 @@ wss.on('connection', (client) => {
         sessionReady = true; clearTimeout(sessionTimer);
         startedAt = Date.now();
         startPacing();
+        const whoami = narratorName ? '我是' + narratorName + '的传记助手' : '我是您的传记助手';
         const opening = topic
-          ? '您好，我是您的传记助手，陪您把这一辈子的故事慢慢聊出来，整理成一本书。今天咱们聊聊' + topic + '，您想到哪儿讲到哪儿，我听着。'
-          : '您好，我是您的传记助手，陪您把这一辈子的故事慢慢聊出来，整理成一本书。今天想聊点什么呢？';
+          ? '您好，' + whoami + '，陪您把这一辈子的故事慢慢聊出来，整理成一本书。今天咱们聊聊' + topic + '，您想到哪儿讲到哪儿，我听着。'
+          : '您好，' + whoami + '，陪您把这一辈子的故事慢慢聊出来，整理成一本书。今天想聊点什么呢？';
         volcSend({ type: 'speech_text_buffer.commit', event_id: crypto.randomUUID(), text: opening });
         send({ type: 'ready', leftSec: bal.leftSec, capSec });
         timer = setTimeout(() => finish('quota-cap'), capSec * 1000);
