@@ -31,6 +31,9 @@ function volcHeaders() {
     h['X-Api-Resource-Id'] = 'volc.speech.dialog';
   } else {
     h['X-Api-Key'] = process.env.VOLC_API_KEY || '';
+    h['X-Api-Resource-Id'] = 'volc.speech.dialog';
+    h['X-Api-Connect-Id'] = crypto.randomUUID();
+    h['X-Api-App-Key'] = 'PlgvMymc7f3tQnJ6';
   }
   return h;
 }
@@ -112,7 +115,7 @@ wss.on('connection', (client) => {
       res.on('data', (d) => { body += d; });
       res.on('end', () => {
         console.error('volc unexpected-response', res.statusCode, body.slice(0, 500));
-        send({ type: 'error', error: '实时语音服务连接失败（' + res.statusCode + '）' });
+        send({ type: 'error', error: '实时语音服务连接失败（' + res.statusCode + '）' + body.replace(/\s+/g, ' ').slice(0, 300) });
         finish('volc-http-' + res.statusCode);
       });
     });
