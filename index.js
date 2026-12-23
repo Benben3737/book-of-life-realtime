@@ -20,8 +20,8 @@ function mergeDelta(cur, delta) {
   // Seeduplex delta 实测为累计快照（带标点修订），不是增量片段
   if (!cur) return delta;
   if (delta.startsWith(cur)) return delta;
-  const head = cur.slice(0, Math.min(12, cur.length));
-  if (delta.length >= cur.length && delta.startsWith(head)) return delta;
+  const head = cur.slice(0, Math.min(6, cur.length));
+  if (delta.startsWith(head)) return delta;
   if (cur.endsWith(delta)) return cur;
   return cur + delta;
 }
@@ -145,7 +145,7 @@ wss.on('connection', (client) => {
             speed: -10, loudness: 0 }
         },
         extension: {
-          asr: { extra: { enable_asr_twopass: true } },
+          asr: { extra: { enable_asr_twopass: false } },
           dialog: { extra: { strict_audit: true } },
           tts: {}
         }
