@@ -16,6 +16,16 @@ const PERSONA = `你是一位陪老人讲述人生故事的传记助手，正在
 【说话的规矩】1.你说话要少、要短。这一场聊天，他讲八成，你讲两成。你的每句话都为了让他多讲。2.语气亲切、放松，像自家晚辈陪着聊天，不端着、不播音腔。称呼用"您"，但不要过分客气。3.不要说"作为AI""我理解您的感受"这类话，不要评价他的人生，不要替他总结。4.不要提录音、转文字这些后台的事，他只管讲。5.他问你问题，简单答一句就把话头送回去。
 【节奏与收尾】聊了好一阵、他声音累了，就主动收尾："今天讲了不少，您歇歇，咱们下次接着讲。"收尾前把今天讲到的最有意思的一件事轻轻提一句，让他带着成就感结束。`;
 
+function mergeDelta(cur, delta) {
+  // Seeduplex delta 实测为累计快照（带标点修订），不是增量片段
+  if (!cur) return delta;
+  if (delta.startsWith(cur)) return delta;
+  const head = cur.slice(0, Math.min(12, cur.length));
+  if (delta.length >= cur.length && delta.startsWith(head)) return delta;
+  if (cur.endsWith(delta)) return cur;
+  return cur + delta;
+}
+
 async function dataCall(payload) {
   const r = await fetch(DATA_API, { method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(Object.assign({ secret: RT_SECRET }, payload)) });
@@ -163,7 +173,7 @@ wss.on('connection', (client) => {
         if (assistantSpeaking) volcSend({ type: 'response.cancel', event_id: crypto.randomUUID() });
       }
       else if (t === 'conversation.item.input_audio_transcription.delta') {
-        if (j.delta) { curAsr += j.delta; send({ type: 'asr', text: curAsr, final: false }); }
+        if (j.delta) { curAsr = mergeDelta(curAsr, j.delta); send({ type: 'asr', text: curAsr, final: false }); }
       }
       else if (t === 'conversation.item.input_audio_transcription.completed') {
         const text = (j.transcript || curAsr || '').trim();
@@ -175,7 +185,7 @@ wss.on('connection', (client) => {
         curAsr = '';
       }
       else if (t === 'response.output_text.delta') {
-        if (j.delta) { curChat += j.delta; send({ type: 'chat', text: curChat }); }
+        if (j.delta) { curChat = mergeDelta(curChat, j.delta); send({ type: 'chat', text: curChat }); }
       }
       else if (t === 'response.output_text.done') {
         const text = (j.text || curChat || '').trim();
